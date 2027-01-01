@@ -318,6 +318,24 @@ fn secret_delete(account: String) -> Result<(), String> {
     }
 }
 
+#[cfg(all(test, target_os = "windows"))]
+mod secret_tests {
+    use super::*;
+
+    /// Every command builds its own `Entry`, so the token must live in the OS
+    /// store. Without a native backend keyring uses a per-entry in-memory mock
+    /// and the connection loses its token on the next start.
+    #[test]
+    fn secret_survives_across_entries() {
+        let account = format!("bridges-test-{}", std::process::id());
+        secret_set(account.clone(), "test-value".into()).unwrap();
+        let stored = secret_get(account.clone()).unwrap();
+        secret_delete(account.clone()).unwrap();
+        assert_eq!(stored.as_deref(), Some("test-value"));
+        assert_eq!(secret_get(account).unwrap(), None);
+    }
+}
+
 /// Detiene el stream SSE de una conexión (invalida su generación).
 #[tauri::command]
 fn stop_event_stream(state: State<StreamState>, conn_id: String) {
